@@ -14,6 +14,8 @@ L'objectif est de garantir qu'une nouvelle version de l'application IC GROUP pui
 
 ## 2. Architecture mise en place
 
+![Architecture Jenkins](../jenkins-tools/images/jenkins-architecture.png)
+
 Les composants utilisés sont :
 
 | Composant | Rôle |

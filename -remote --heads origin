@@ -1,62 +1,0 @@
-Dockerfile:1: trailing whitespace.
-[32m+[m[41m[m
-Dockerfile:2: trailing whitespace.
-[32m+[m[32m# Image de base Python[m[41m[m
-Dockerfile:3: trailing whitespace.
-[32m+[m[32mFROM python:3.12-slim[m[41m[m
-Dockerfile:4: trailing whitespace.
-[32m+[m[41m[m
-Dockerfile:5: trailing whitespace.
-[32m+[m[32m# Variables d'environnement Python[m[41m[m
-Dockerfile:6: trailing whitespace.
-[32m+[m[32mENV PYTHONDONTWRITEBYTECODE=1[m[41m[m
-Dockerfile:7: trailing whitespace.
-[32m+[m[32mENV PYTHONUNBUFFERED=1[m[41m[m
-Dockerfile:8: trailing whitespace.
-[32m+[m[41m[m
-Dockerfile:9: trailing whitespace.
-[32m+[m[32m# Répertoire de travail[m[41m[m
-Dockerfile:10: trailing whitespace.
-[32m+[m[32mWORKDIR /app[m[41m[m
-Dockerfile:11: trailing whitespace.
-[32m+[m[41m[m
-Dockerfile:12: trailing whitespace.
-[32m+[m[32m# Installation des dépendances[m[41m[m
-Dockerfile:13: trailing whitespace.
-[32m+[m[32mCOPY requirements.txt .[m[41m[m
-Dockerfile:14: trailing whitespace.
-[32m+[m[32mRUN pip install --no-cache-dir -r requirements.txt[m[41m[m
-Dockerfile:15: trailing whitespace.
-[32m+[m[41m[m
-Dockerfile:16: trailing whitespace.
-[32m+[m[32m# Copie des fichiers de l'application[m[41m[m
-Dockerfile:17: trailing whitespace.
-[32m+[m[32mCOPY app.py .[m[41m[m
-Dockerfile:18: trailing whitespace.
-[32m+[m[32mCOPY templates/ templates/[m[41m[m
-Dockerfile:19: trailing whitespace.
-[32m+[m[32mCOPY static/ static/[m[41m[m
-Dockerfile:20: trailing whitespace.
-[32m+[m[41m[m
-Dockerfile:21: trailing whitespace.
-[32m+[m[32m# Création d'un utilisateur non privilégié[m[41m[m
-Dockerfile:22: trailing whitespace.
-[32m+[m[32mRUN useradd --create-home --uid 10001 appuser \[m[41m[m
-Dockerfile:23: trailing whitespace.
-[32m+[m[32m    && chown -R appuser:appuser /app[m[41m[m
-Dockerfile:24: trailing whitespace.
-[32m+[m[41m[m
-Dockerfile:25: trailing whitespace.
-[32m+[m[32mUSER appuser[m[41m[m
-Dockerfile:26: trailing whitespace.
-[32m+[m[41m[m
-Dockerfile:27: trailing whitespace.
-[32m+[m[32m# Port d'écoute[m[41m[m
-Dockerfile:28: trailing whitespace.
-[32m+[m[32mEXPOSE 8080[m[41m[m
-Dockerfile:29: trailing whitespace.
-[32m+[m[41m[m
-Dockerfile:30: trailing whitespace.
-[32m+[m[32m# Démarrage avec Gunicorn[m[41m[m
-Dockerfile:31: trailing whitespace.
-[32m+[m[32mCMD ["gunicorn", "--bind", "0.0.0.0:8080", "--workers", "2", "--access-logfile", "-", "--error-logfile", "-", "app:app"][m[41m[m
