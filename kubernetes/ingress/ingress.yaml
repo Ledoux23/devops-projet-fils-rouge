@@ -1,0 +1,43 @@
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: ic-group-ingress
+  namespace: ic-group
+spec:
+  ingressClassName: nginx
+  rules:
+    # Site vitrine
+    - host: icgroup.local
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: ic-webapp
+                port:
+                  number: 8080
+
+    # Odoo
+    - host: odoo.icgroup.local
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: odoo
+                port:
+                  number: 8069
+
+    # pgAdmin
+    - host: pgadmin.icgroup.local
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: pgadmin
+                port:
+                  number: 80

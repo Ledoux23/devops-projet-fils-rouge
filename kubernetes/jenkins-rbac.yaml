@@ -1,0 +1,48 @@
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: jenkins-deployer
+  namespace: ic-group
+
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: jenkins-deployer
+  namespace: ic-group
+rules:
+  # Jenkins peut consulter et modifier uniquement le Deployment ic-webapp
+  - apiGroups: ["apps"]
+    resources: ["deployments"]
+    resourceNames: ["ic-webapp"]
+    verbs: ["get", "patch", "watch"]
+
+  # Jenkins peut vérifier l'état des pods
+  - apiGroups: [""]
+    resources: ["pods"]
+    verbs: ["get", "list", "watch"]
+
+  # Jenkins peut consulter les Services
+  - apiGroups: [""]
+    resources: ["services"]
+    verbs: ["get", "list"]
+
+  # Jenkins peut consulter les ReplicaSets pour suivre les déploiements
+  - apiGroups: ["apps"]
+    resources: ["replicasets"]
+    verbs: ["get", "list", "watch"]
+    
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: jenkins-deployer
+  namespace: ic-group
+subjects:
+  - kind: ServiceAccount
+    name: jenkins-deployer
+    namespace: ic-group
+roleRef:
+  kind: Role
+  name: jenkins-deployer
+  apiGroup: rbac.authorization.k8s.io

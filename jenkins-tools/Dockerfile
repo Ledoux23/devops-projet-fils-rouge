@@ -1,42 +1,32 @@
-FROM centos:centos7.9.2009
-LABEL Name="Frazer SADO"
-LABEL email="sadofrazer@yahoo.fr"
-#Install Dependencies
-RUN yum update -y && yum install -y git initscripts curl java java-devel unzip which && curl -s https://packagecloud.io/install/repositories/github/git-lfs/script.rpm.sh | bash && yum install -y git-lfs && yum clean all
-# Install heroku cli
-RUN curl -sL https://rpm.nodesource.com/setup_10.x | bash - \
-    && yum -y install nodejs \
-    && npm install -g heroku
-#install docker
-RUN curl -fsSL https://get.docker.com/ | sh
+FROM jenkins/jenkins:lts-jdk21
 
-ENV container=docker
+USER root
 
-RUN (cd /lib/systemd/system/sysinit.target.wants/; for i in *; do [ $i == systemd-tmpfiles-setup.service ] || rm -f $i; done); \
-rm -f /lib/systemd/system/multi-user.target.wants/*;\
-rm -f /etc/systemd/system/*.wants/*;\
-rm -f /lib/systemd/system/local-fs.target.wants/*; \
-rm -f /lib/systemd/system/sockets.target.wants/*udev*; \
-rm -f /lib/systemd/system/sockets.target.wants/*initctl*; \
-rm -f /lib/systemd/system/basic.target.wants/*;\
-rm -f /lib/systemd/system/anaconda.target.wants/*;
+# Installer les utilitaires nécessaires
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends \
+       curl \
+       ca-certificates \
+       git \
+       unzip \
+    && rm -rf /var/lib/apt/lists/*
 
-VOLUME [ “/sys/fs/cgroup” ]
+# Récupérer le Docker CLI depuis l'image officielle
+COPY --from=docker:cli /usr/local/bin/docker /usr/local/bin/docker
 
-RUN mkdir /jenkins
-COPY . /jenkins
-RUN sh /jenkins/jenkins-install.sh
-RUN cp /jenkins/jenkins.conf /etc/nginx/conf.d/jenkins.conf
-EXPOSE 80
-EXPOSE 8080
+# Installer kubectl, compatible avec notre cluster Minikube
+RUN curl -fsSLo /usr/local/bin/kubectl \
+    https://dl.k8s.io/release/v1.37.0/bin/linux/amd64/kubectl \
+    && chmod +x /usr/local/bin/kubectl
 
-VOLUME /var/lib/jenkins
-VOLUME /usr/local/jenkins 
+# Créer le répertoire de configuration Kubernetes
+RUN mkdir -p /var/jenkins_home/.kube \
+    && chown -R jenkins:jenkins /var/jenkins_home
 
-RUN systemctl enable docker
-RUN usermod -aG docker jenkins
-RUN systemctl enable nginx.service
-RUN systemctl enable jenkins
-#RUN sh /jenkins/start.sh
+USER jenkins
 
-CMD ["/usr/sbin/init"]
+# Plugins Jenkins
+COPY --chown=jenkins:jenkins plugins.txt /usr/share/jenkins/ref/plugins.txt
+
+RUN jenkins-plugin-cli \
+    --plugin-file /usr/share/jenkins/ref/plugins.txt

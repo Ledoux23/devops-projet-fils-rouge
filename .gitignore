@@ -1,0 +1,11 @@
+.env
+*.pdf
+/images/
+
+# Certificats et configurations locales Jenkins
+jenkins-tools/certs/
+jenkins-tools/.env
+
+# Fichiers Kubernetes sensibles ou locaux
+kubernetes/*-secret.yaml
+kubernetes/*-kubeconfig.yaml

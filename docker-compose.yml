@@ -1,0 +1,64 @@
+
+services:
+
+  # Base de données PostgreSQL
+  db:
+    image: postgres:12
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: postgres
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER} -d postgres"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  # Application Odoo
+  odoo:
+    image: odoo:13.0
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    ports:
+      - "8069:8069"
+    environment:
+      HOST: db
+      USER: ${POSTGRES_USER}
+      PASSWORD: ${POSTGRES_PASSWORD}
+    volumes:
+      - odoo_data:/var/lib/odoo
+
+  # Administration PostgreSQL
+  pgadmin:
+    image: dpage/pgadmin4:8.14
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    ports:
+      - "5050:80"
+    environment:
+      PGADMIN_DEFAULT_EMAIL: ${PGADMIN_DEFAULT_EMAIL}
+      PGADMIN_DEFAULT_PASSWORD: ${PGADMIN_DEFAULT_PASSWORD}
+    volumes:
+      - pgadmin_data:/var/lib/pgadmin
+
+  # Site vitrine IC GROUP
+  ic-webapp:
+    image: ic-webapp:1.0
+    restart: unless-stopped
+    ports:
+      - "8080:8080"
+    environment:
+      ODOO_URL: http://localhost:8069
+      PGADMIN_URL: http://localhost:5050
+
+volumes:
+  postgres_data:
+  odoo_data:
+  pgadmin_data:
