@@ -69,11 +69,75 @@ pipeline {
                 }
             }
         }
+
+        stage('Deploy Kubernetes') {
+            steps {
+                withCredentials([
+                    string(
+                        credentialsId: 'kubernetes-jenkins-token',
+                        variable: 'K8S_TOKEN'
+                    )
+                ]) {
+                    sh '''
+                        set +x
+                        set -eu
+                        umask 077
+
+                        KUBECONFIG_FILE=$(mktemp /tmp/jenkins-kubeconfig.XXXXXX)
+                        trap 'rm -f "$KUBECONFIG_FILE"' EXIT
+
+                        cat > "$KUBECONFIG_FILE" <<EOF
+apiVersion: v1
+kind: Config
+clusters:
+- name: minikube
+  cluster:
+    server: https://host.docker.internal:58867
+    certificate-authority: /var/jenkins_home/.kube/minikube-ca.crt
+    tls-server-name: localhost
+contexts:
+- name: ic-group
+  context:
+    cluster: minikube
+    user: jenkins-deployer
+    namespace: ic-group
+current-context: ic-group
+users:
+- name: jenkins-deployer
+  user:
+    token: ${K8S_TOKEN}
+EOF
+
+                        export KUBECONFIG="$KUBECONFIG_FILE"
+
+                        echo "=== Deploiement de la nouvelle image ==="
+
+                        kubectl set image deployment/ic-webapp \
+                            ic-webapp=${DOCKER_IMAGE}:${IMAGE_TAG} \
+                            -n ic-group
+
+                        echo "=== Verification du rollout ==="
+
+                        kubectl rollout status deployment/ic-webapp \
+                            -n ic-group --timeout=180s
+
+                        echo "=== Image actuellement deployee ==="
+
+                        kubectl get deployment ic-webapp \
+                            -n ic-group \
+                            -o jsonpath='{.spec.template.spec.containers[0].image}'
+
+                        echo ""
+                        echo "=== Deploiement Kubernetes termine ==="
+                    '''
+                }
+            }
+        }
     }
 
     post {
         success {
-            echo 'Pipeline CI termine avec succes !'
+            echo 'Pipeline CI/CD termine avec succes !'
         }
 
         failure {
