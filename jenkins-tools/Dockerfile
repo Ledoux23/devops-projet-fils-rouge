@@ -9,6 +9,8 @@ RUN apt-get update \
        ca-certificates \
        git \
        unzip \
+       python3 \
+       python3-venv \
     && rm -rf /var/lib/apt/lists/*
 
 # Récupérer le Docker CLI depuis l'image officielle
