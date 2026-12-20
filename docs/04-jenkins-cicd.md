@@ -121,19 +121,134 @@ kubectl auth can-i list replicasets -n ic-group
 
 Les quatre commandes ont retourné `yes`.
 
+Les permissions restent limitées au namespace `ic-group`. Jenkins ne dispose pas de droits d'administration globaux sur le cluster.
+
 ### 5.2 Connexion sécurisée
 
 Jenkins utilise un kubeconfig temporaire généré pendant l'exécution du pipeline.
 
-Le token Kubernetes est injecté depuis les credentials Jenkins.
+Le token Kubernetes est injecté depuis les credentials Jenkins grâce au mécanisme `withCredentials`.
 
-Le certificat de l'autorité de certification Minikube est monté dans le conteneur Jenkins en lecture seule.
+Le certificat de l'autorité de certification Minikube est monté dans le conteneur Jenkins en lecture seule :
+
+`/var/jenkins_home/.kube/minikube-ca.crt`
 
 La validation TLS est conservée : aucune désactivation de la vérification des certificats n'est utilisée.
 
-**Remarque :** l'accès actuel repose sur le port API local `58867` et un token de 24 heures. Ces paramètres devront être stabilisés ou renouvelés pour une exploitation durable, notamment après un redémarrage de Minikube.
+Le kubeconfig temporaire utilise notamment :
 
-## 6. Tests automatisés de l'application Flask
+- `host.docker.internal` pour joindre l'API Kubernetes depuis le conteneur Jenkins.
+- Le port API publié par le conteneur Minikube.
+- Le certificat CA Minikube.
+- `tls-server-name: localhost` pour la vérification du certificat.
+
+### 5.3 Détection dynamique du port API Kubernetes
+
+Le port publié par Docker pour l'API Minikube peut changer après un redémarrage du cluster.
+
+Pour éviter de coder un port fixe dans le Jenkinsfile, le pipeline récupère automatiquement le port avec :
+
+```bash
+docker port minikube 8443/tcp
+```
+
+La commande utilisée dans le Jenkinsfile est :
+
+```bash
+API_PORT=$(docker port minikube 8443/tcp | head -n 1 | awk -F: '{gsub(/\r/, "", $NF); print $NF}')
+```
+
+Le port détecté est ensuite utilisé dans le kubeconfig temporaire :
+
+```yaml
+server: https://host.docker.internal:${API_PORT}
+```
+
+Une vérification de la connexion est effectuée avant le déploiement :
+
+```bash
+kubectl get deployment ic-webapp -n ic-group
+```
+
+Cette vérification utilise une ressource autorisée par le RBAC de Jenkins.
+
+## 6. Gestion et renouvellement du token Kubernetes
+
+### 6.1 Durée de validité
+
+Le credential Jenkins `kubernetes-jenkins-token` contient un token associé au ServiceAccount `jenkins-deployer`.
+
+Ce token est généré avec une durée demandée de 24 heures.
+
+Il est donc nécessaire de le renouveler périodiquement pour éviter les échecs d'authentification du pipeline.
+
+Pour ce projet, le renouvellement est effectué manuellement depuis WSL2. Aucune automatisation supplémentaire n'est nécessaire.
+
+### 6.2 Générer un nouveau token depuis WSL
+
+Depuis le terminal WSL, vérifier d'abord que le cluster Minikube est accessible :
+
+```bash
+kubectl get nodes
+```
+
+Générer ensuite un nouveau token :
+
+```bash
+kubectl create token jenkins-deployer \
+  -n ic-group \
+  --duration=24h
+```
+
+La commande retourne une chaîne de caractères correspondant au nouveau token.
+
+Copier cette valeur pour la mettre à jour dans Jenkins.
+
+**Important :** le token est un secret. Ne pas le publier, ne pas l'ajouter au dépôt Git et ne pas le transmettre dans les logs.
+
+La durée effectivement accordée dépend également de la configuration du serveur Kubernetes.
+
+### 6.3 Mettre à jour le credential Jenkins
+
+Ouvrir Jenkins dans le navigateur :
+
+`http://localhost:8081`
+
+Suivre les étapes suivantes :
+
+1. Ouvrir **Manage Jenkins**.
+2. Accéder à **Credentials**.
+3. Sélectionner le domaine contenant les identifiants du projet.
+4. Rechercher le credential `kubernetes-jenkins-token`.
+5. Ouvrir ce credential et cliquer sur **Update**.
+6. Remplacer l'ancien secret par le nouveau token généré depuis WSL.
+7. Enregistrer les modifications.
+
+L'identifiant doit rester inchangé :
+
+`kubernetes-jenkins-token`
+
+Il n'est pas nécessaire de modifier le Jenkinsfile ni le RBAC Kubernetes lors d'un renouvellement normal.
+
+### 6.4 Vérifier le renouvellement
+
+Après la mise à jour du credential :
+
+1. Ouvrir le job Jenkins `ic-group-ci-cd`.
+2. Cliquer sur **Build Now**.
+3. Consulter **Console Output**.
+4. Vérifier que le pipeline se termine avec succès.
+
+Résultat attendu :
+
+```text
+Pipeline CI/CD termine avec succes !
+Finished: SUCCESS
+```
+
+Cette procédure permet de maintenir l'accès de Jenkins à Kubernetes sans stocker durablement le token dans le dépôt du projet.
+
+## 7. Tests automatisés de l'application Flask
 
 Les tests sont définis dans :
 
@@ -163,7 +278,7 @@ Résultat obtenu :
 
 Les tests sont également exécutés automatiquement par Jenkins avant la construction de l'image Docker.
 
-## 7. Pipeline CI/CD
+## 8. Pipeline CI/CD
 
 Le pipeline est défini dans le fichier `Jenkinsfile`, situé à la racine du dépôt.
 
@@ -178,7 +293,7 @@ Il est configuré en mode **Pipeline script from SCM**, avec les paramètres sui
 - Branch : `*/main`
 - Script Path : `Jenkinsfile`
 
-### 7.1 Les étapes du pipeline
+### 8.1 Les étapes du pipeline
 
 | Stage | Description |
 |---|---|
@@ -188,21 +303,21 @@ Il est configuré en mode **Pipeline script from SCM**, avec les paramètres sui
 | Push Docker Hub | Publication des tags sur Docker Hub |
 | Deploy Kubernetes | Mise à jour du Deployment et vérification du rollout |
 
-### 7.2 Versionnement des images
+### 8.2 Versionnement des images
 
 Le pipeline utilise l'identifiant court du commit Git comme tag Docker.
 
 Exemple :
 
 ```text
-mtt2023/ic-webapp:70f665df2b4f
+mtt2023/ic-webapp:ffe56fe7463c
 ```
 
 Le tag `latest` est également publié.
 
 Cette méthode permet de retrouver précisément la version du code correspondant à une image déployée.
 
-## 8. Résultats et validation
+## 9. Résultats et validation
 
 Le pipeline Jenkins `ic-group-ci-cd` s'est exécuté avec succès.
 
@@ -219,26 +334,29 @@ Commande :
 
 ```bash
 kubectl get deployment ic-webapp -n ic-group \
-  -o=jsonpath='{.spec.template.spec.containers[0].image}{"\n"}'
+  -o jsonpath='{.spec.template.spec.containers[0].image}{"\n"}'
 ```
 
-Résultat :
+Résultat obtenu lors de la dernière validation :
 
 ```text
-mtt2023/ic-webapp:70f665df2b4f
+mtt2023/ic-webapp:ffe56fe7463c
 ```
 
-Vérification du pod :
+Vérification des pods :
 
 ```bash
-kubectl get pods -n ic-group -l app=ic-webapp
+kubectl get pods -n ic-group
 ```
 
-Résultat :
+État constaté :
 
 ```text
-NAME                        READY   STATUS    RESTARTS
-ic-webapp-bf8464b9f-zjxb9   1/1     Running   0
+NAME                         READY   STATUS
+ic-webapp-86975f76ff-8ssfz   1/1     Running
+odoo-5645cc75b6-s4dx5        1/1     Running
+pgadmin-74865f75b4-58npx     1/1     Running
+postgres-0                   1/1     Running
 ```
 
 Vérification du déploiement :
@@ -255,7 +373,7 @@ deployment "ic-webapp" successfully rolled out
 
 Ces résultats confirment que la nouvelle image a été publiée puis déployée correctement sur Kubernetes.
 
-## 9. Conclusion
+## 10. Conclusion
 
 L'étape 4 a permis de mettre en place une chaîne CI/CD fonctionnelle avec Jenkins.
 
@@ -265,7 +383,10 @@ Le processus automatise désormais les principales opérations du cycle de livra
 - Construction de l'image Docker.
 - Publication sur Docker Hub.
 - Déploiement de la nouvelle version sur Kubernetes.
+- Vérification du déploiement et du rollout.
 
-Cette automatisation réduit les interventions manuelles et améliore la reproductibilité des déploiements.
+La connexion Jenkins–Kubernetes utilise une détection dynamique du port API, un certificat CA valide et un RBAC limité aux ressources nécessaires.
 
-**Point d'amélioration :** stabiliser l'accès à l'API Kubernetes et mettre en place une stratégie de renouvellement des credentials afin de rendre le pipeline plus durable.
+La gestion du token Kubernetes repose sur un renouvellement manuel documenté depuis WSL2, avec mise à jour du credential Jenkins.
+
+Cette architecture permet de conserver une chaîne CI/CD fonctionnelle, sécurisée et adaptée à un environnement Kubernetes local.
