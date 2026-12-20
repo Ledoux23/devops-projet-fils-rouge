@@ -129,7 +129,7 @@ EOF
                         export KUBECONFIG="$KUBECONFIG_FILE"
 
                         echo "=== Verification de la connexion Kubernetes ==="
-                        kubectl get nodes
+                        kubectl get deployment ic-webapp -n ic-group
 
                         echo "=== Deploiement de la nouvelle image ==="
 
