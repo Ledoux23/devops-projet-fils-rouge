@@ -92,7 +92,7 @@ kind: Config
 clusters:
 - name: minikube
   cluster:
-    server: https://host.docker.internal:58867
+    server: https://host.docker.internal:50487
     certificate-authority: /var/jenkins_home/.kube/minikube-ca.crt
     tls-server-name: localhost
 contexts:
