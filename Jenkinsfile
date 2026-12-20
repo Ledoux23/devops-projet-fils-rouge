@@ -83,6 +83,24 @@ pipeline {
                         set -eu
                         umask 077
 
+                        echo "=== Detection du port API Kubernetes ==="
+
+                        API_PORT=$(docker port minikube 8443/tcp | head -n 1 | awk -F: '{gsub(/\r/, "", $NF); print $NF}')
+
+                        if [ -z "$API_PORT" ]; then
+                            echo "ERREUR : impossible de detecter le port API Kubernetes."
+                            exit 1
+                        fi
+
+                        case "$API_PORT" in
+                            *[!0-9]*)
+                                echo "ERREUR : port API invalide."
+                                exit 1
+                                ;;
+                        esac
+
+                        echo "Port API Kubernetes detecte : $API_PORT"
+
                         KUBECONFIG_FILE=$(mktemp /tmp/jenkins-kubeconfig.XXXXXX)
                         trap 'rm -f "$KUBECONFIG_FILE"' EXIT
 
@@ -92,7 +110,7 @@ kind: Config
 clusters:
 - name: minikube
   cluster:
-    server: https://host.docker.internal:50487
+    server: https://host.docker.internal:${API_PORT}
     certificate-authority: /var/jenkins_home/.kube/minikube-ca.crt
     tls-server-name: localhost
 contexts:
@@ -109,6 +127,9 @@ users:
 EOF
 
                         export KUBECONFIG="$KUBECONFIG_FILE"
+
+                        echo "=== Verification de la connexion Kubernetes ==="
+                        kubectl get nodes
 
                         echo "=== Deploiement de la nouvelle image ==="
 
